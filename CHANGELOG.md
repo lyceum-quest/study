@@ -5,6 +5,47 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+<!-- release draft (Archeion's changelog.roc): what changed since release-2026.11.04. Describe it in the entries below, in reader language (Internal for the rest), then delete this comment.
+Lyceum Editions:
+- Gospel of Luke: 132 -> 512 passages
+Commits:
+- a133d63 data: pin Archeion preload-v2026.12.02
+- a4cdd5c feat: reading counts toward known words, Know it buttons, and 95% and 98% side by side
+- 2bfe097 fix: say what was learned on the goal page only when there is some
+- e45c1d9 feat: learned words, two weeks to known, and plans by learning time
+- 48ed2ac docs: reading goals in the changelog
+- 8ea4911 feat: dated reading goals on the Today panel
+- 53dd4a7 feat: a word's status on its page, and marking a word you already know
+- 11f7585 feat: count words known and learning by durable recall on the Progress page
+- b83e514 feat: reading goal page, and each work's coverage and an easiest-first sort in the library
+- b95849b feat: store and sync reading goals and words marked known
+- 767a69b feat: reading coverage, known words and pace in packages/study/Reading.roc
+- 9aad7fc feat: move to roc-signals 0.6.0
+- b4b0d5c feat: move to roc-signals 0.5.0
+- 6999ca7 fix: check the pinned runtime where build-signals now writes it
+- 081812a fix: point workaround comments at the filed roc-signals and Roc issues
+- 5b23a3a docs: staging is the one shared preview
+- 60b1855 fix: point workaround comments at the reorganized roc-issues entries
+- 58f7843 docs: describe the roc-signals app, its build, and its preview in place of the Elm app
+- f0be74a feat: serve the roc-signals app and remove the Elm app
+- 3b3f5b0 feat: show the last downloaded work from IndexedDB while it downloads again
+- 69995a1 feat: sign in to the Lyceum account and sync progress in roc-signals
+- 29e6ac9 feat: port the reader, Today, word, Progress, Settings and What's new pages to roc-signals
+- 0d1bdec feat: port the study workspace and the app's routes to roc-signals
+- 01a6ab0 feat: port the full corpus model and study drafts to Roc
+- 0491bb1 feat: port account and sync logic to Roc
+- 61256e4 feat: port word cards and today's plan to Roc
+- a576f97 feat: port the changelog and morphology tags to Roc
+- 58dced7 feat: port the URL routes to Roc
+- 55bd68e feat: port the library page to roc-signals
+- 2b6c7ca feat: port the review screen to roc-signals
+- aa0e839 docs: allow Roc application code and the roc-signals runtime
+- dc1f9dd test: check the Roc FSRS port against the reference fixtures
+- 3c71cb3 feat: port the FSRS scheduler to Roc
+- 62d206c feat: port the FSRS math helpers to Roc
+- 9aa50d1 chore: add a Kai environment with the Roc nightly roc-signals tracks
+-->
+
 ### Added
 
 - Reading goals. Each work in the library shows how much of it you can read: the share of its running words you know
