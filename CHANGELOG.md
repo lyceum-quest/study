@@ -7,8 +7,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 <!-- release draft (Archeion's changelog.roc): what changed since release-2026.11.04. Describe it in the entries below, in reader language (Internal for the rest), then delete this comment.
 Lyceum Editions:
-- Gospel of Luke: 132 -> 512 passages
+- Gospel of Luke: 132 -> 1149 passages
 Commits:
+- 29109db data: pin Archeion preload-v2026.12.02.2
+- 106e0f8 changelog: refresh the release draft
 - a133d63 data: pin Archeion preload-v2026.12.02
 - a4cdd5c feat: reading counts toward known words, Know it buttons, and 95% and 98% side by side
 - 2bfe097 fix: say what was learned on the goal page only when there is some
