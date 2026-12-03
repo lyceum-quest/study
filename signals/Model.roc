@@ -72,6 +72,8 @@ Model := [].{
 		fetch_serial : U64,
 		# The work whose files came from the network (not the cache) this session.
 		network_work : Str,
+		# Works parsed this session, with the library entry each was parsed for.
+		parsed_works : Dict(Str, { entry : Corpus.Work, passages : List(Corpus.Passage) }),
 		sentence_index : U64,
 		# Studying a passage.
 		preset : Tools.Preset,
@@ -164,6 +166,7 @@ Model := [].{
 		fetched_units: None,
 		fetch_serial: 0,
 		network_work: "",
+		parsed_works: Dict.empty(),
 		sentence_index: 0,
 		preset: Tools.default_preset,
 		settings: Tools.assisted_settings,

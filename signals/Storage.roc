@@ -98,7 +98,7 @@ progress = |model, value| {
 	attempts = records.keep_oks(Study.decode_attempt)
 	word_reviews = records.keep_oks(Words.decode_review)
 	stored = Dict.from_list(records.keep_oks(Review.decode_entry).map(|entry| (Review.entry_key(entry.work, entry.passage), entry)))
-	{
+	Nav.warm_up({
 		..model,
 		attempts,
 		word_reviews,
@@ -106,7 +106,7 @@ progress = |model, value| {
 		entries: Review.cards(stored, attempts),
 		progress_loaded: Bool.True,
 		progress_version: model.progress_version + 1,
-	}
+	})
 }
 
 ## `{"key": "draft:<work>:<ref>", "value": <draft>}`, used only if it is still

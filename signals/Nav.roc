@@ -122,7 +122,7 @@ Nav := [].{
 					# A work URL opened before the library arrived loads now.
 					match model.pending_route {
 						Some(route) if !model.corpus_ready => apply_route(loaded, route)
-						_ => loaded
+						_ => warm_up(loaded)
 					}
 				}
 				Err(_) => model
@@ -164,6 +164,29 @@ Nav := [].{
 			match result {
 				Ok(text) => install({ ..model, fetched_units: Some(text) })
 				Err(_) => download_failed(model)
+			}
+		}
+
+	## Once the library and the history have loaded on a page with no work
+	## requested, downloads and parses in the background the work most likely
+	## opened next: that of the first passage due, else the latest studied (where
+	## new passages continue). A learner with no history gets nothing.
+	warm_up : Model.Model -> Model.Model
+	warm_up = |model|
+		if !model.manifest_loaded or !model.progress_loaded or model.requested_work != None {
+			model
+		} else {
+			likely = match Model.today_plan(model).due.first() {
+				Ok((work, _)) => Some(work)
+				Err(_) => Today.last_work(model.attempts)
+			}
+			match likely {
+				Some(work) =>
+					match Model.entry_for(model, work) {
+						Some(entry) => { ..model, requested_work: Some(work), fetched_conllu: None, fetched_units: if entry.units_path == "" Some("") else None, fetch_serial: model.fetch_serial + 1 }
+						None => model
+					}
+				None => model
 			}
 		}
 
@@ -331,9 +354,10 @@ Nav := [].{
 			Err(_) => Err(NoCache)
 		}
 		match cached {
-			Ok({ work, conllu, units }) if model.requested_work == Some(work.id) and !model.corpus_ready and model.network_work != work.id =>
+			# Only for a work being opened, not one loading in the background (warm_up).
+			Ok({ work, conllu, units }) if model.requested_work == Some(work.id) and model.pending_route != None and !model.corpus_ready and model.network_work != work.id =>
 				match Corpus.parse_work(work, conllu, units) {
-					Ok(parsed) => show_pending({ ..model, notice: "", active: Some(work), passages: parsed.sentences, corpus_ready: Bool.True, sentence_index: 0, study: Study.empty_draft, popup_word: None, reader_gloss: None, reader_revealed: Set.empty() })
+					Ok(parsed) => open_work(model, work, parsed.sentences)
 					Err(_) => model
 				}
 			_ => model
@@ -445,11 +469,20 @@ request_work = |model, work, route| {
 		waiting
 	} else {
 		match Model.entry_for(model, work) {
-			Some(entry) => {
-				# A work without a passages file has no units to wait for.
-				units = if entry.units_path == "" Some("") else None
-				{ ..waiting, notice: "Loading ${entry.title}…", fetched_units: units }
-			}
+			Some(entry) =>
+				match model.parsed_works.get(work) {
+					# Parsed earlier this session for the same library entry: no download.
+					Ok(parsed) if parsed.entry == entry => open_work({ ..waiting, network_work: work }, entry, parsed.passages)
+					_ =>
+						if model.requested_work == Some(work) and model.pending_route == None and model.network_work != work {
+							# Already downloading in the background (warm_up): wait for it.
+							{ ..model, pending_route: Some(route), notice: "Loading ${entry.title}…" }
+						} else {
+							# A work without a passages file has no units to wait for.
+							units = if entry.units_path == "" Some("") else None
+							{ ..waiting, notice: "Loading ${entry.title}…", fetched_units: units }
+						}
+				}
 			None => { ..model, screen: LibraryScreen, pending_route: None, notice: "No work named “${work}” is bundled." }
 		}
 	}
@@ -464,32 +497,40 @@ install = |model|
 				Some(entry) =>
 					match Corpus.parse_work(entry, conllu, units) {
 						Ok(parsed) => {
-							fresh = Model.put_setting({ ..model, fetched_conllu: None, fetched_units: None, network_work: id }, "save", "cached-corpus", JsonValue.object([("entry", Corpus.encode_work(entry)), ("raw", JsonValue.str(conllu)), ("units", JsonValue.str(units))]))
+							kept = { ..model, fetched_conllu: None, fetched_units: None, network_work: id, parsed_works: model.parsed_works.insert(id, { entry, passages: parsed.sentences }) }
+							fresh = Model.put_setting(kept, "save", "cached-corpus", JsonValue.object([("entry", Corpus.encode_work(entry)), ("raw", JsonValue.str(conllu)), ("units", JsonValue.str(units))]))
 							# A fresh download of the work already shown from the cache keeps the reader's place.
 							if model.corpus_ready and Model.active_id(model) == id {
 								last = parsed.sentences.len().max(1) - 1
 								return { ..fresh, active: Some(entry), passages: parsed.sentences, sentence_index: model.sentence_index.min(last) }
 							}
-							installed = {
-								..fresh,
-								notice: "",
-								active: Some(entry),
-								passages: parsed.sentences,
-								corpus_ready: Bool.True,
-								sentence_index: 0,
-								study: Study.empty_draft,
-								popup_word: None,
-								reader_gloss: None,
-								reader_revealed: Set.empty(),
-							}
-							show_pending(installed)
+							open_work(fresh, entry, parsed.sentences)
 						}
-						Err(problem) => { ..model, fetched_conllu: None, fetched_units: None, pending_route: None, notice: "${entry.title} could not be parsed: ${problem}" }
+						Err(problem) => { ..model, requested_work: None, fetched_conllu: None, fetched_units: None, pending_route: None, notice: "${entry.title} could not be parsed: ${problem}" }
 					}
 				None => model
 			}
 		_ => model
 	}
+
+## Opens a parsed work at its first passage, then the route waiting for it, if
+## any. Without one (warm_up) the page and its notice stay as they are.
+open_work : Model.Model, Corpus.Work, List(Corpus.Passage) -> Model.Model
+open_work = |model, entry, passages|
+	show_pending(
+		{
+			..model,
+			notice: if model.pending_route == None model.notice else "",
+			active: Some(entry),
+			passages,
+			corpus_ready: Bool.True,
+			sentence_index: 0,
+			study: Study.empty_draft,
+			popup_word: None,
+			reader_gloss: None,
+			reader_revealed: Set.empty(),
+		},
+	)
 
 show_pending : Model.Model -> Model.Model
 show_pending = |model|
@@ -504,7 +545,9 @@ download_failed = |model| {
 		Some(id) => Model.work_name(model, id)
 		None => "The work"
 	}
-	{ ..model, pending_route: None, fetched_conllu: None, fetched_units: None, notice: "${title} could not be downloaded. Try again." }
+	# A background download (warm_up) fails quietly; opening the work tries again.
+	notice = if model.pending_route == None model.notice else "${title} could not be downloaded. Try again."
+	{ ..model, requested_work: None, pending_route: None, fetched_conllu: None, fetched_units: None, notice }
 }
 
 ## `preload/lemmas.json`: every occurrence of each lemma and the text of
