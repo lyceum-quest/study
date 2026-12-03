@@ -87,6 +87,7 @@ Syncing := [].{
 						word_reviews: round.word_reviews,
 						entries: round.reviews,
 						word_cards: round.word_cards,
+						progress_version: applied.progress_version + 1,
 						sync_sent: [],
 						sync_busy: Bool.False,
 						sync_status: Synced(model.clock),
@@ -135,6 +136,7 @@ local = |model| {
 	attempts: model.attempts,
 	word_reviews: model.word_reviews,
 	reviews: model.entries,
+	word_cards: model.word_cards,
 	settings: Sync.settings({ dark: model.dark, reader_layers: model.reader_layers, positions: model.positions, new_per_day: model.new_per_day, today_scope: model.today_scope, reading_goals: model.reading_goals, known_marks: model.known_marks }),
 }
 

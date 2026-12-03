@@ -118,7 +118,7 @@ Nav := [].{
 		match result {
 			Ok(text) => match Corpus.manifest(text) {
 				Ok(works) => {
-					loaded = { ..model, works, manifest_loaded: Bool.True }
+					loaded = { ..model, works, manifest_loaded: Bool.True, progress_version: model.progress_version + 1 }
 					# A work URL opened before the library arrived loads now.
 					match model.pending_route {
 						Some(route) if !model.corpus_ready => apply_route(loaded, route)
@@ -250,11 +250,12 @@ Nav := [].{
 					..model,
 					pending_rating: None,
 					attempts,
+					progress_version: model.progress_version + 1,
 					entries: match scheduled {
 						Ok(entry) => model.entries.insert(Review.entry_key(work.id, passage.id), entry)
 						Err(_) => model.entries
 					},
-					word_cards: Words.cards(attempts, model.word_reviews),
+					word_cards: Words.after_attempt(model.word_cards, model.attempts, model.word_reviews, attempt),
 					study: Study.empty_draft,
 					all_words: Bool.False,
 				}
@@ -299,7 +300,7 @@ Nav := [].{
 						review = { lemma, at: now, rating, occurrence: { ..context, guess: model.word_answer.guess } }
 						reviews = model.word_reviews.prepend(review)
 						recorded = Model.send(
-							{ ..model, pending_word_rating: None, word_reviews: reviews, word_cards: Words.cards(model.attempts, reviews), word_answer: { guess: "", revealed: Bool.False } },
+							{ ..model, pending_word_rating: None, progress_version: model.progress_version + 1, word_reviews: reviews, word_cards: Words.after_review(model.word_cards, model.attempts, model.word_reviews, review), word_answer: { guess: "", revealed: Bool.False } },
 							[("save", |id| Store.put(id, "progress", Words.encode_review(review)))],
 						)
 						moved = match model.today_mode {

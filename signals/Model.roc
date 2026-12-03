@@ -51,6 +51,11 @@ Model := [].{
 
 	ChangelogState : [ChangelogNotLoaded, ChangelogLoading, ChangelogLoaded(List(Changelog.Version)), ChangelogFailed]
 
+	## What today's plan reads besides the history: the clock to five seconds
+	## (its refresh), the new-passage settings and the scope. `version` counts
+	## changes to the history and the library (see `refresh_today`).
+	PlanKey : { clock : I64, new_per_day : I64, extra : I64, extra_day : I64, scope : [Some(Str), None], version : U64 }
+
 	Model : {
 		screen : Screen,
 		# The library (`corpora.json`) and the open work.
@@ -90,6 +95,10 @@ Model := [].{
 		word_reviews : List(Words.Review),
 		word_cards : Dict(Str, Words.Card),
 		progress_loaded : Bool,
+		# Raised whenever `works`, `attempts`, `entries` or `word_cards` change, so
+		# `today` (the plan and whether more is left to learn) is computed again.
+		progress_version : U64,
+		today : { key : PlanKey, plan : Today.Plan, more : Bool },
 		positions : Dict(Str, I64),
 		new_per_day : I64,
 		extra_new : { day : I64, count : I64 },
@@ -175,6 +184,8 @@ Model := [].{
 		word_reviews: [],
 		word_cards: Dict.empty(),
 		progress_loaded: Bool.False,
+		progress_version: 0,
+		today: { key: { clock: -1, new_per_day: 0, extra: 0, extra_day: 0, scope: None, version: 0 }, plan: { words: [], due: [], new: [] }, more: Bool.False },
 		positions: Dict.empty(),
 		new_per_day: Review.new_per_day_default,
 		extra_new: { day: 0, count: 0 },
@@ -300,25 +311,59 @@ Model := [].{
 			None => None
 		}
 
-	## Today's session across every work (see Today).
+	## Today's session across every work (see Today): the one `refresh_today`
+	## kept while nothing it reads has changed.
 	today_plan : Model.Model -> Today.Plan
-	today_plan = |model|
-		Today.plan(model.clock, new_limit(model), model.today_scope, Today.last_work(model.attempts), model.works.map(|work| { id: work.id, passages: work.passages }), model.entries, model.word_cards)
+	today_plan = |model| if model.today.key == plan_key(model) model.today.plan else plan(model)
 
 	## Whether "Learn more" would find unseen passages: in the open work during a
 	## work's queue, else in today's scope.
 	more_to_learn : Model.Model -> Bool
-	more_to_learn = |model| {
-		more = { ..model, extra_new: { day: Review.start_of_day(model.clock), count: model.extra_new.count + learn_more_step(model) + 100000 } }
+	more_to_learn = |model|
 		if model.queue_mode {
-			match today_queue(more) {
+			match today_queue(learning_more(model)) {
 				Some(queue) => !queue.new.is_empty()
 				None => Bool.False
 			}
+		} else if model.today.key == plan_key(model) {
+			model.today.more
 		} else {
-			!today_plan(more).new.is_empty()
+			more_in_plan(model)
+		}
+
+	## Today's plan and whether more is left to learn, computed again only when
+	## what they read has changed. Update calls it after every transition, so
+	## views read them without computing them.
+	refresh_today : Model.Model -> Model.Model
+	refresh_today = |model| {
+		key = plan_key(model)
+		if model.today.key == key {
+			model
+		} else {
+			{ ..model, today: { key, plan: plan(model), more: more_in_plan(model) } }
 		}
 	}
+
+	plan_key : Model.Model -> PlanKey
+	plan_key = |model| {
+		clock: model.clock // 5000,
+		new_per_day: model.new_per_day,
+		extra: model.extra_new.count,
+		extra_day: model.extra_new.day,
+		scope: model.today_scope,
+		version: model.progress_version,
+	}
+
+	plan : Model.Model -> Today.Plan
+	plan = |model|
+		Today.plan(model.clock, new_limit(model), model.today_scope, Today.last_work(model.attempts), model.works.map(|work| { id: work.id, passages: work.passages }), model.entries, model.word_cards)
+
+	more_in_plan : Model.Model -> Bool
+	more_in_plan = |model| !plan(learning_more(model)).new.is_empty()
+
+	## The model with no limit left on new passages today.
+	learning_more : Model.Model -> Model.Model
+	learning_more = |model| { ..model, extra_new: { day: Review.start_of_day(model.clock), count: model.extra_new.count + learn_more_step(model) + 100000 } }
 
 	## The words a day reading plans assume: the learner's choice, else their
 	## pace, else Reading.default_pace.

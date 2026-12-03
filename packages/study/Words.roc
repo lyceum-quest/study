@@ -73,6 +73,27 @@ Words := [].{
 		sort_by(attempts.join_map(attempt_events).concat(reviews), |a, b| compare_i64(a.at, b.at))
 			.fold(Dict.empty(), apply)
 
+	## `cards(attempts.prepend(attempt), reviews)` from `built`, the cards of
+	## `attempts` and `reviews`: an attempt finished after all of them only
+	## replays its own events.
+	after_attempt : Dict(Str, Card), List(Study.Attempt), List(Review), Study.Attempt -> Dict(Str, Card)
+	after_attempt = |built, attempts, reviews, attempt|
+		if is_latest(attempt.finished_at, attempts, reviews) {
+			attempt_events(attempt).fold(built, apply)
+		} else {
+			Words.cards(attempts.prepend(attempt), reviews)
+		}
+
+	## `cards(attempts, reviews.prepend(review))` from `built`, the cards of
+	## `attempts` and `reviews`: a review after all of them only replays itself.
+	after_review : Dict(Str, Card), List(Study.Attempt), List(Review), Review -> Dict(Str, Card)
+	after_review = |built, attempts, reviews, review|
+		if is_latest(review.at, attempts, reviews) {
+			apply(built, review)
+		} else {
+			Words.cards(attempts, reviews.prepend(review))
+		}
+
 	## The occurrence to quiz a word in: when studying one work (`scope`), its
 	## latest occurrence there. Ported from `reviewContext` in `src/Main.elm`.
 	review_context : [Some(Str), None], Card -> Occurrence
@@ -213,6 +234,11 @@ rating_rank = |rating|
 		Good => 2
 		Easy => 3
 	}
+
+## Whether `at` comes after every event of the history, so replaying an event
+## at that time last gives what sorting the whole history would.
+is_latest : I64, List(Study.Attempt), List(Words.Review) -> Bool
+is_latest = |at, attempts, reviews| attempts.all(|attempt| attempt.finished_at < at) and reviews.all(|review| review.at < at)
 
 apply : Dict(Str, Words.Card), Words.Review -> Dict(Str, Words.Card)
 apply = |all, event| {

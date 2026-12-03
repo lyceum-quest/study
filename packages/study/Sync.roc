@@ -53,11 +53,13 @@ Sync := [].{
 	Response : { records : List(Received), cursor : I64, more : Bool }
 
 	## What sync reads from the app's model. `settings` are the synced settings
-	## as they are now (`settings` below).
+	## as they are now (`settings` below); `word_cards` are `Words.cards` of
+	## `attempts` and `word_reviews`.
 	Local : {
 		attempts : List(Study.Attempt),
 		word_reviews : List(Words.Review),
 		reviews : Dict(Str, Review.Entry),
+		word_cards : Dict(Str, Words.Card),
 		settings : List((Str, JsonValue)),
 	}
 
@@ -331,7 +333,8 @@ Sync := [].{
 			attempts: merged.attempts,
 			word_reviews: merged.word_reviews,
 			reviews: Review.cards(local.reviews, merged.attempts),
-			word_cards: Words.cards(merged.attempts, merged.word_reviews),
+			# Nothing received leaves the history, so its word cards, as they were.
+			word_cards: if response.records.is_empty() local.word_cards else Words.cards(merged.attempts, merged.word_reviews),
 			apply: merged.apply,
 			# The Elm app saves the state first, then the received records, newest first.
 			writes: [state_write(next_state)].concat(merged.writes.rev()),

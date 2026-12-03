@@ -105,6 +105,7 @@ progress = |model, value| {
 		word_cards: Words.cards(attempts, word_reviews),
 		entries: Review.cards(stored, attempts),
 		progress_loaded: Bool.True,
+		progress_version: model.progress_version + 1,
 	}
 }
 

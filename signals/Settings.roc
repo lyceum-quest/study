@@ -37,6 +37,7 @@ Settings := [].{
 				word_reviews: [],
 				word_cards: Dict.empty(),
 				study: Study.empty_draft,
+				progress_version: model.progress_version + 1,
 				positions: Dict.empty(),
 				reading_goals: Reading.default_goals,
 				known_marks: Dict.empty(),

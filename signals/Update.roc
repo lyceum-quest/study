@@ -38,7 +38,7 @@ finish = |previous, updated, url_change| {
 	followed = follow_passage(previous, updated)
 	saved = save_draft(previous, followed)
 	replace = url_change or (previous.screen == ReaderScreen and saved.screen == ReaderScreen) or base_path(previous) == base_path(saved)
-	flush(sync_url(previous, saved, replace))
+	Model.refresh_today(flush(sync_url(previous, saved, replace)))
 }
 
 ## A newly shown passage starts empty until its saved draft (if any) arrives.
