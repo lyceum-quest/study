@@ -113,6 +113,8 @@ Model := [].{
 		# The reader.
 		reader_gloss : [Some((U64, U64)), None],
 		reader_revealed : Set(U64),
+		# The passages the reader draws, `start` up to `end` (see Reader.follow_window).
+		reader_window : { start : U64, end : U64 },
 		reader_layers : ReaderLayers,
 		# Other pages.
 		lemma_index : LemmaIndex,
@@ -199,6 +201,7 @@ Model := [].{
 		word_answer: { guess: "", revealed: Bool.False },
 		reader_gloss: None,
 		reader_revealed: Set.empty(),
+		reader_window: { start: 0, end: 0 },
 		reader_layers: { glosses: Bool.True, morphology: Bool.True, translation: Bool.True },
 		lemma_index: IndexNotLoaded,
 		changelog: ChangelogNotLoaded,

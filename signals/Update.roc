@@ -5,6 +5,7 @@ import study.Tools
 import json.JsonValue
 import Model
 import Nav
+import Reader
 import Storage
 import Store
 
@@ -37,8 +38,10 @@ finish : Model.Model, Model.Model, Bool -> Model.Model
 finish = |previous, updated, url_change| {
 	followed = follow_passage(previous, updated)
 	saved = save_draft(previous, followed)
-	replace = url_change or (previous.screen == ReaderScreen and saved.screen == ReaderScreen) or base_path(previous) == base_path(saved)
-	Model.refresh_today(flush(sync_url(previous, saved, replace)))
+	# A work that finished loading settles the URL that opened it rather than adding an entry.
+	settled = previous.pending_route != None and saved.pending_route == None
+	replace = url_change or settled or (previous.screen == ReaderScreen and saved.screen == ReaderScreen) or base_path(previous) == base_path(saved)
+	Model.refresh_today(Reader.follow_window(flush(sync_url(previous, saved, replace))))
 }
 
 ## A newly shown passage starts empty until its saved draft (if any) arrives.

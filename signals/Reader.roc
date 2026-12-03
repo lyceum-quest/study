@@ -114,8 +114,11 @@ Reader := [].{
 	sentences = |model| {
 		layers = model.reader_layers
 		interlinear = layers.glosses or layers.morphology
-		model.passages.map_with_index(
-			|passage, index| {
+		window = model.reader_window
+		shown = if window.end > window.start window.end - window.start else 0
+		model.passages.drop_first(window.start).take_first(shown).map_with_index(
+			|passage, offset| {
+				index = window.start + offset
 				revealed = model.reader_revealed.contains(index)
 				{
 					key: index.to_str(),
@@ -132,6 +135,46 @@ Reader := [].{
 				}
 			},
 		)
+	}
+
+	# THE PASSAGES DRAWN
+	#
+	# A long work drawn whole (Luke is about 85,000 elements) took seconds to
+	# open and redrew every passage on each change, so the reader draws a window
+	# of passages around the current one, and more as the reader scrolls on.
+
+	## Passages added to the window at a time, and drawn after the current one.
+	window_step : U64
+	window_step = 30
+
+	## Keeps the current passage in the window: stepping just past its end
+	## lengthens it; a passage elsewhere (a jump, another work) starts a new
+	## window a few passages before it.
+	follow_window : Model.Model -> Model.Model
+	follow_window = |model| {
+		count = model.passages.len()
+		index = model.sentence_index
+		window = model.reader_window
+		if window.end > count or index < window.start or index >= window.end + window_step {
+			start = if index > 10 index - 10 else 0
+			{ ..model, reader_window: { start, end: (index + window_step).min(count) } }
+		} else if index >= window.end {
+			{ ..model, reader_window: { ..window, end: (index + window_step).min(count) } }
+		} else {
+			model
+		}
+	}
+
+	show_later : Model.Model -> Model.Model
+	show_later = |model| {
+		window = model.reader_window
+		{ ..model, reader_window: { ..window, end: (window.end + window_step).min(model.passages.len()) } }
+	}
+
+	show_earlier : Model.Model -> Model.Model
+	show_earlier = |model| {
+		window = model.reader_window
+		{ ..model, reader_window: { ..window, start: if window.start > window_step window.start - window_step else 0 } }
 	}
 }
 

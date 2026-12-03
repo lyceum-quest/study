@@ -3143,6 +3143,12 @@ a.global-nav-button {
   font-style: italic;
 }
 
+.reader-more {
+  display: block;
+  margin: 0.6em auto;
+  font-family: var(--body-font);
+}
+
 .reader-end {
   max-width: 44rem;
   margin: -30vh auto 0;

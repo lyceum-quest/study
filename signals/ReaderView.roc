@@ -7,9 +7,9 @@ import Update
 import WorkspaceView
 
 ## Reading a work, ported from `viewReader` and the views it uses in
-## `src/Main.elm`: the reader's bar, its layer switches, and every passage of
-## the work with its glosses, morphology and translation, or the Greek alone
-## with a word's gloss on tap.
+## `src/Main.elm`: the reader's bar, its layer switches, and the passages of the
+## work around the current one (see Reader.follow_window) with their glosses,
+## morphology and translation, or the Greek alone with a word's gloss on tap.
 ##
 ## Workaround: roc-signals before 0.6.0 could not measure layout or scroll
 ## (https://github.com/lukewilliamboswell/roc-signals/issues/204, closed in
@@ -62,12 +62,25 @@ ReaderView := [].{
 						Engine.element(
 							"article",
 							[Engine.class("reader-text"), Engine.attr("lang", "grc")],
-							[Engine.each(model.map(Reader.sentences), |sentence| sentence.key, |row| sentence_row(session, row))],
+							[
+								Engine.when(model.map(|m| m.reader_window.start > 0), || more_button("Earlier passages", Page.act(session, Reader.show_earlier), []), || Engine.text("")),
+								Engine.each(model.map(Reader.sentences), |sentence| sentence.key, |row| sentence_row(session, row)),
+								# Later passages are drawn as the button comes within a screen of view, or on tap.
+								Engine.when(
+									model.map(|m| m.reader_window.end < m.passages.len()),
+									|| more_button("Later passages", Page.act(session, Reader.show_later), [Engine.on_seen({ ahead: Bool.True }, session.set_value(|m, seen| if seen.intersecting Update.step(m, Reader.show_later) else m))]),
+									|| Engine.text(""),
+								),
+							],
 						),
-						Engine.element(
-							"div",
-							[Engine.class("reader-end")],
-							[Engine.text_s(model.map(|m| "End of ${Model.work_title(m)} in this edition.")), WorkspaceView.active_sources(session)],
+						Engine.when(
+							model.map(|m| m.reader_window.end >= m.passages.len()),
+							|| Engine.element(
+								"div",
+								[Engine.class("reader-end")],
+								[Engine.text_s(model.map(|m| "End of ${Model.work_title(m)} in this edition.")), WorkspaceView.active_sources(session)],
+							),
+							|| Engine.text(""),
 						),
 					],
 				),
@@ -208,3 +221,7 @@ token = |rows, row|
 
 step_by : State(Page.S, Model.Model), I64 -> Handler(Page.S)
 step_by = |session, delta| Page.act(session, |m| Reader.step(m, delta))
+
+## A button that draws more of the work, above or below the passages drawn.
+more_button : Str, Handler(Page.S), List(Engine.Attr(Page.S)) -> Elem(Page.S)
+more_button = |label, handler, attrs| Html.button(label, [Engine.class("secondary-button reader-more"), Engine.attr("type", "button")].concat(attrs), handler)
