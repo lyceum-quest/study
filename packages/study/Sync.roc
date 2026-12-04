@@ -332,8 +332,8 @@ Sync := [].{
 			state: next_state,
 			attempts: merged.attempts,
 			word_reviews: merged.word_reviews,
-			reviews: Review.cards(local.reviews, merged.attempts),
-			# Nothing received leaves the history, so its word cards, as they were.
+			# Nothing received leaves the history, so its cards, as they were.
+			reviews: if response.records.is_empty() local.reviews else Review.cards(local.reviews, merged.attempts),
 			word_cards: if response.records.is_empty() local.word_cards else Words.cards(merged.attempts, merged.word_reviews),
 			apply: merged.apply,
 			# The Elm app saves the state first, then the received records, newest first.
