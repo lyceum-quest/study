@@ -173,7 +173,7 @@ header = |session| {
 					Engine.class("brand-button"),
 					Engine.attr("type", "button"),
 					Html.aria_label("Lyceum Study library"),
-					Engine.on_click(Page.act(session, |m| { ..m, screen: LibraryScreen, notice: "", popup_word: None })),
+					Engine.on_click(Page.act(session, Reader.show_library)),
 				],
 				[Engine.element("span", [Engine.class("brand-word")], [Engine.text("Lyceum Study")])],
 			),

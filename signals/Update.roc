@@ -41,7 +41,12 @@ finish = |previous, updated, url_change| {
 	# A work that finished loading settles the URL that opened it rather than adding an entry.
 	settled = previous.pending_route != None and saved.pending_route == None
 	replace = url_change or settled or (previous.screen == ReaderScreen and saved.screen == ReaderScreen) or base_path(previous) == base_path(saved)
-	Model.refresh_today(Reader.follow_window(flush(sync_url(previous, saved, replace))))
+	done = Model.refresh_today(Reader.follow_window(flush(sync_url(previous, saved, replace))))
+	# Only the pages that show what the learner knows keep it computed.
+	match done.screen {
+		LibraryScreen | GoalScreen(_) | StatsScreen | WordScreen(_) => Model.refresh_readings(done)
+		_ => done
+	}
 }
 
 ## A newly shown passage starts empty until its saved draft (if any) arrives.

@@ -56,6 +56,11 @@ Model := [].{
 	## changes to the history and the library (see `refresh_today`).
 	PlanKey : { clock : I64, new_per_day : I64, extra : I64, extra_day : I64, scope : [Some(Str), None], version : U64 }
 
+	## What `known_words` and `standings` read besides the history (`version`, see
+	## `progress_version`): the words marked known, whether the lemma index has
+	## loaded, and the coverage goal.
+	ReadingsKey : { version : U64, marks : Dict(Str, I64), index : Bool, coverage : U64 }
+
 	Model : {
 		screen : Screen,
 		# The library (`corpora.json`) and the open work.
@@ -98,9 +103,11 @@ Model := [].{
 		word_cards : Dict(Str, Words.Card),
 		progress_loaded : Bool,
 		# Raised whenever `works`, `attempts`, `entries` or `word_cards` change, so
-		# `today` (the plan and whether more is left to learn) is computed again.
+		# `today` (the plan and whether more is left to learn) and `readings`
+		# are computed again.
 		progress_version : U64,
 		today : { key : PlanKey, plan : Today.Plan, more : Bool },
+		readings : { key : ReadingsKey, known : Dict(Str, Reading.Status), standings : Dict(Str, Reading.Standing) },
 		positions : Dict(Str, I64),
 		new_per_day : I64,
 		extra_new : { day : I64, count : I64 },
@@ -191,6 +198,7 @@ Model := [].{
 		progress_loaded: Bool.False,
 		progress_version: 0,
 		today: { key: { clock: -1, new_per_day: 0, extra: 0, extra_day: 0, scope: None, version: 0 }, plan: { words: [], due: [], new: [] }, more: Bool.False },
+		readings: { key: { version: 0, marks: Dict.empty(), index: Bool.False, coverage: 0 }, known: Dict.empty(), standings: Dict.empty() },
 		positions: Dict.empty(),
 		new_per_day: Review.new_per_day_default,
 		extra_new: { day: 0, count: 0 },
@@ -399,9 +407,43 @@ Model := [].{
 		"${date.day.to_str()} ${month_name(date.month)} ${date.year.to_str()}"
 	}
 
-	## Which lemmas the learner knows, has learned or is learning (see Reading.statuses), with reading as evidence.
+	## Which lemmas the learner knows, has learned or is learning (see Reading.statuses), with reading as evidence:
+	## the ones `refresh_readings` kept while nothing they read has changed.
 	known_words : Model.Model -> Dict(Str, Reading.Status)
-	known_words = |model| {
+	known_words = |model| if model.readings.key == readings_key(model) model.readings.known else known_now(model)
+
+	## How readable each work is at the learner's goal, once the lemma index has loaded.
+	standings : Model.Model -> Dict(Str, Reading.Standing)
+	standings = |model| if model.readings.key == readings_key(model) model.readings.standings else standings_from(model, known_now(model))
+
+	## What the learner knows and how readable each work is, computed again only
+	## when what they read has changed. Update calls it after every transition
+	## on the pages that show them, so a click there does not recompute them in
+	## every view (and the many ratings of a review session not at all).
+	refresh_readings : Model.Model -> Model.Model
+	refresh_readings = |model| {
+		key = readings_key(model)
+		if model.readings.key == key {
+			model
+		} else {
+			known = known_now(model)
+			{ ..model, readings: { key, known, standings: standings_from(model, known) } }
+		}
+	}
+
+	readings_key : Model.Model -> ReadingsKey
+	readings_key = |model| {
+		version: model.progress_version,
+		marks: model.known_marks,
+		index: match model.lemma_index {
+			IndexLoaded(_) => Bool.True
+			_ => Bool.False
+		},
+		coverage: model.reading_goals.coverage,
+	}
+
+	known_now : Model.Model -> Dict(Str, Reading.Status)
+	known_now = |model| {
 		# Reading counts once the lemma index says which words each passage holds.
 		read = match model.lemma_index {
 			IndexLoaded(data) => Reading.read_events(model.attempts, data.passage_lemmas)
@@ -409,6 +451,13 @@ Model := [].{
 		}
 		Reading.statuses(model.attempts, model.word_reviews, model.word_cards, model.known_marks, read)
 	}
+
+	standings_from : Model.Model, Dict(Str, Reading.Status) -> Dict(Str, Reading.Standing)
+	standings_from = |model, known|
+		match model.lemma_index {
+			IndexLoaded(data) => data.vocabularies.map(|_, found| Reading.standing(found, known, model.reading_goals.coverage))
+			_ => Dict.empty()
+		}
 
 	## Today's day number in the browser's time zone (days since 1970-01-01).
 	local_day : Model.Model -> I64

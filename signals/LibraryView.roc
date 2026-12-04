@@ -308,24 +308,13 @@ working_on = |model| {
 
 shown : Model.Model -> List(Corpus.Work)
 shown = |model| {
-	coverage = if model.sort == "easiest" readings(model).map(|_, found| if found.tokens == 0 1000 else found.known_tokens * 1000 // found.tokens) else Dict.empty()
+	coverage = if model.sort == "easiest" Model.standings(model).map(|_, found| if found.tokens == 0 1000 else found.known_tokens * 1000 // found.tokens) else Dict.empty()
 	Library.shown(model.works, activity(model), coverage, model.search, model.sort)
 }
 
-## How readable each work is at the learner's goal, once the lemma index has loaded.
-readings : Model.Model -> Dict(Str, Reading.Standing)
-readings = |model|
-	match model.lemma_index {
-		IndexLoaded(data) => {
-			known = Model.known_words(model)
-			data.vocabularies.map(|_, vocabulary| Reading.standing(vocabulary, known, model.reading_goals.coverage))
-		}
-		_ => Dict.empty()
-	}
-
 rows : Model.Model, List(Corpus.Work) -> List(LibraryView.WorkRow)
 rows = |model, works| {
-	found = readings(model)
+	found = Model.standings(model)
 	works.map_with_index(|work, index| work_row(model, found, work, index))
 }
 
@@ -488,7 +477,7 @@ GoalLine : { work : Str, href : Str, title : Str, text : Str }
 ## The works with a target date, soonest first: what each still takes a day.
 goal_lines : Model.Model -> List(GoalLine)
 goal_lines = |model| {
-	found = readings(model)
+	found = Model.standings(model)
 	today = Model.local_day(model)
 	model.reading_goals.dates
 		.to_list()

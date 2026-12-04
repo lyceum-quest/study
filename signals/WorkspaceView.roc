@@ -9,6 +9,7 @@ import study.Study
 import study.Tools
 import Model
 import Nav
+import Reader
 import Page
 import Update
 import Workspace
@@ -174,7 +175,7 @@ show_tool : Model.Model -> Bool
 show_tool = |model| !model.study.submitted and !model.history_open and model.active_module != None
 
 show_library : Model.Model -> Model.Model
-show_library = |model| { ..model, screen: LibraryScreen, notice: "", popup_word: None }
+show_library = |model| Reader.show_library(model)
 
 show_settings : Model.Model -> Model.Model
 show_settings = |model| { ..model, screen: SettingsScreen, notice: "", popup_word: None, confirm_clear: Bool.False }

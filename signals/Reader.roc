@@ -3,6 +3,7 @@ import study.Corpus
 import study.Morphology
 import study.Study
 import Model
+import Nav
 
 ## Reading a work, ported from the reader branches of `updateModel` and
 ## `handleShortcut` in `src/Main.elm`: a word's gloss on tap, a passage's
@@ -102,7 +103,8 @@ Reader := [].{
 		}
 
 	show_library : Model.Model -> Model.Model
-	show_library = |model| { ..model, screen: LibraryScreen, notice: "", popup_word: None }
+	## Through the library's route, which loads the lemma index its readings need.
+	show_library = |model| Nav.go_route({ ..model, notice: "", popup_word: None }, Library)
 
 	# VIEW DATA
 
