@@ -47,7 +47,11 @@ Model := [].{
 	## `vocabularies`, `names` and `passage_lemmas` are computed from `lemmas` once, as it loads (see Reading).
 	LemmaData : { lemmas : Dict(Str, List(Occurrence)), passages : Dict(Str, Dict(Str, Str)), vocabularies : Dict(Str, Reading.Vocabulary), names : Set(Str), passage_lemmas : Dict(Str, Set(Str)) }
 
-	LemmaIndex : [IndexNotLoaded, IndexLoading, IndexLoaded(LemmaData), IndexFailed]
+	## `IndexParsing` holds the downloaded text while a worker decodes it (see Jobs).
+	LemmaIndex : [IndexNotLoaded, IndexLoading, IndexParsing(Str), IndexLoaded(LemmaData), IndexFailed]
+
+	## A work's downloaded files and the library entry they were downloaded for.
+	WorkFiles : { entry : Corpus.Work, conllu : Str, units : Str }
 
 	ChangelogState : [ChangelogNotLoaded, ChangelogLoading, ChangelogLoaded(List(Changelog.Version)), ChangelogFailed]
 
@@ -77,6 +81,9 @@ Model := [].{
 		fetch_serial : U64,
 		# The work whose files came from the network (not the cache) this session.
 		network_work : Str,
+		# A work's files waiting for the parse worker (see Jobs), from the network or
+		# from the cache (`cached`); `serial` is the download's `fetch_serial`.
+		parse_job : [Parsing({ serial : U64, files : WorkFiles, cached : Bool }), NotParsing],
 		# Works parsed this session, with the library entry each was parsed for.
 		parsed_works : Dict(Str, { entry : Corpus.Work, passages : List(Corpus.Passage) }),
 		sentence_index : U64,
@@ -175,6 +182,7 @@ Model := [].{
 		fetched_units: None,
 		fetch_serial: 0,
 		network_work: "",
+		parse_job: NotParsing,
 		parsed_works: Dict.empty(),
 		sentence_index: 0,
 		preset: Tools.default_preset,

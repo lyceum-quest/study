@@ -10,6 +10,8 @@
     (run-effect 2)
     (stub-http "units" :url "/preload/corpora/demo.units.json" :status 200 :body "[{\"ref\":\"1.1\",\"label\":\"1:1\",\"literal\":\"word, was\",\"prose\":\"There was the word\",\"tokens\":[\"t_1\",\"t_2\",\"t_3\"]},{\"ref\":\"1.2\",\"label\":\"1:2\",\"literal\":\"God\",\"prose\":\"God\",\"tokens\":[\"t_4\"]}]")
     (run-effect 3)
+    ; A worker parses the downloaded work.
+    (run-effect 5)
     (expect-text (text "Only the words you missed last time are asked. ") "Only the words you missed last time are asked. Ask every word")
     (expect-absent (label "Your gloss for λόγος"))
     (expect-value (label "Your gloss for ἦν") "")

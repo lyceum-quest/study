@@ -3,6 +3,7 @@ import pf.Html
 import json.JsonValue
 import study.Route
 import Model
+import Jobs
 import Nav
 import Page
 import Storage
@@ -29,6 +30,7 @@ View := [].{
 
 	program : Engine.Program
 	program = Engine.program_boot({ storage_keys: [], max_inflight: 32 }, |boot| Engine.state(Update.step(Nav.init(boot.url), |m| m), View.page))
+		.with_workers([Jobs.parse_work.registration(), Jobs.decode_lemmas.registration()])
 
 	page : State(Page.S, Model.Model) -> Elem(Page.S)
 	page = |session| {
@@ -110,6 +112,23 @@ View := [].{
 				Engine.watch(model.map(|m| m.sign_out_call), Syncing.requests, session.on_result(|m, _, res| Update.step(m, |x| Syncing.signed_out(x, answer(res))))),
 				Engine.watch(model.map(|m| m.sync_call), Syncing.requests, session.on_result(|m, _, res| Update.step(m, |x| Syncing.receive_sync(x, answer(res))))),
 				Engine.watch(model.map(|m| if m.lemma_index == IndexLoading "/preload/lemmas.json" else ""), download, session.on_result(|m, _, res| Update.step(m, |x| Nav.receive_lemma_index(x, http_text(res))))),
+				# A work's files and the lemma index are parsed off the page's thread (see Jobs).
+				Engine.watch(
+					model.map(|m| m.parse_job),
+					|job| match job {
+						Parsing({ files, .. }) => [Jobs.parse_work.ask(files)]
+						NotParsing => []
+					},
+					session.on_result(|m, job, res| Update.step(m, |x| Nav.receive_parsed(x, job, res))),
+				),
+				Engine.watch(
+					model.map(|m| match m.lemma_index {
+						IndexParsing(text) => text
+						_ => ""
+					}),
+					|text| if text == "" [] else [Jobs.decode_lemmas.ask(text)],
+					session.on_result(|m, text, res| Update.step(m, |x| Nav.receive_lemmas(x, text, res))),
+				),
 				Engine.watch(model.map(|m| if m.changelog == ChangelogLoading "/CHANGELOG.md" else ""), download, session.on_result(|m, _, res| Update.step(m, |x| Nav.receive_changelog(x, http_text(res))))),
 			],
 		)

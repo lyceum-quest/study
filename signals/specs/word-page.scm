@@ -8,6 +8,8 @@
     (expect-text (text "Finding every occurrence…") "Finding every occurrence…")
     (stub-http "lemmas" :url "/preload/lemmas.json" :status 200 :body "{\"lemmas\":{\"εἰμί\":[{\"work\":\"demo\",\"ref\":\"1.1\",\"position\":3,\"form\":\"ἦν\",\"gloss\":\"was\"}]},\"passages\":{\"demo\":{\"1.1\":\"λόγος, ἦν\"}}}")
     (run-effect 2)
+    ; A worker decodes the lemma index.
+    (run-effect 6)
     (expect-text (role heading :name "εἰμί") "εἰμί")
     (expect-text (text "Forms you've met: ἦν") "Forms you've met: ἦν")
     (expect-text (role heading :name "Where you struggle") "Where you struggle")

@@ -9,6 +9,8 @@
     (run-effect 2)
     (stub-http "units" :url "/preload/corpora/demo.units.json" :status 200 :body "[{\"ref\":\"1.1\",\"label\":\"1:1\",\"literal\":\"word, was\",\"prose\":\"There was the word\",\"tokens\":[\"t_1\",\"t_2\",\"t_3\"]},{\"ref\":\"1.2\",\"label\":\"1:2\",\"literal\":\"God\",\"prose\":\"God\",\"tokens\":[\"t_4\"]}]")
     (run-effect 3)
+    ; A worker parses the downloaded work.
+    (run-effect 5)
     (click (role button :name "λόγος,"))
     (expect-current-location "/signals/#/demo/1.1?word=1")
     (expect-attr (role button :name "λόγος,") "aria-expanded" "true")

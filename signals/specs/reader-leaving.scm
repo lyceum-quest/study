@@ -10,6 +10,8 @@
     (run-effect 2)
     (stub-http "units" :url "/preload/corpora/demo.units.json" :status 200 :body "[{\"ref\":\"1.1\",\"label\":\"1:1\",\"literal\":\"word, was\",\"prose\":\"There was the word\",\"tokens\":[\"t_1\",\"t_2\",\"t_3\"]},{\"ref\":\"1.2\",\"label\":\"1:2\",\"literal\":\"God\",\"prose\":\"It was God\",\"tokens\":[\"t_4\"]},{\"ref\":\"1.3\",\"label\":\"1:3\",\"literal\":\"in beginning\",\"prose\":\"In the beginning\",\"tokens\":[\"t_5\"]}]")
     (run-effect 3)
+    ; A worker parses the downloaded work.
+    (run-effect 5)
     (change (test-id "store") "{\"id\":\"draft:10\",\"ok\":true,\"value\":null,\"now\":1762905600000}")
     (click (role button :name "Study this passage"))
     (expect-current-location "/signals/#/demo/1.2")

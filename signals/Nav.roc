@@ -355,26 +355,60 @@ Nav := [].{
 		}
 		match cached {
 			# Only for a work being opened, not one loading in the background (warm_up).
-			Ok({ work, conllu, units }) if model.requested_work == Some(work.id) and model.pending_route != None and !model.corpus_ready and model.network_work != work.id =>
-				match Corpus.parse_work(work, conllu, units) {
-					Ok(parsed) => open_work(model, work, parsed.sentences)
-					Err(_) => model
-				}
+			# The download, if it arrived first, is already being parsed.
+			Ok({ work, conllu, units }) if model.requested_work == Some(work.id) and model.pending_route != None and !model.corpus_ready and model.network_work != work.id and model.parse_job == NotParsing =>
+				{ ..model, parse_job: Parsing({ serial: model.fetch_serial, files: { entry: work, conllu, units }, cached: Bool.True }) }
 			_ => model
 		}
 	}
 
-	receive_lemma_index : Model.Model, Try(Str, _) -> Model.Model
-	receive_lemma_index = |model, result| {
-		lemma_index = match result {
-			Ok(text) => match decode_lemma_data(text) {
-				Ok(data) => IndexLoaded(data)
-				Err(_) => IndexFailed
+	## A work the parse worker (Jobs.parse_work) answered for: shown if it is
+	## still the work asked for.
+	receive_parsed : Model.Model, [Parsing({ serial : U64, files : Model.WorkFiles, cached : Bool }), NotParsing], Try(List(Corpus.Passage), _) -> Model.Model
+	receive_parsed = |model, job, result|
+		match job {
+			Parsing({ files, cached, .. }) if model.parse_job == job and model.requested_work == Some(files.entry.id) => {
+				done = { ..model, parse_job: NotParsing }
+				match (result, cached) {
+					(Ok(passages), Bool.False) => installed(done, files, passages)
+					# The cached copy shows at once; the download goes on and replaces it.
+					(Ok(passages), Bool.True) => open_work(done, files.entry, passages)
+					(Err(_), Bool.True) => done
+					(Err(problem), Bool.False) => {
+						why = match problem {
+							Failed(text) => text
+							_ => "the parser stopped"
+						}
+						{ ..done, requested_work: None, pending_route: None, notice: "${files.entry.title} could not be parsed: ${why}" }
+					}
+				}
 			}
-			Err(_) => IndexFailed
+			_ => model
 		}
-		{ ..model, lemma_index }
-	}
+
+	## The lemma index downloaded: a worker decodes it (Jobs.decode_lemmas).
+	receive_lemma_index : Model.Model, Try(Str, _) -> Model.Model
+	receive_lemma_index = |model, result|
+		match result {
+			Ok(text) => { ..model, lemma_index: IndexParsing(text) }
+			Err(_) => { ..model, lemma_index: IndexFailed }
+		}
+
+	## The decoded lemma index for the download `text`.
+	receive_lemmas : Model.Model, Str, Try(Model.LemmaData, _) -> Model.Model
+	receive_lemmas = |model, text, result|
+		if model.lemma_index != IndexParsing(text) {
+			model
+		} else {
+			match result {
+				Ok(data) => { ..model, lemma_index: IndexLoaded(data) }
+				Err(_) => { ..model, lemma_index: IndexFailed }
+			}
+		}
+
+	## `preload/lemmas.json` decoded (see decode_lemma_data), for the worker that does it.
+	decode_lemmas : Str -> Try(Model.LemmaData, Str)
+	decode_lemmas = |text| decode_lemma_data(text)
 
 	receive_changelog : Model.Model, Try(Str, _) -> Model.Model
 	receive_changelog = |model, result|
@@ -463,7 +497,7 @@ apply_query = |model| {
 
 request_work : Model.Model, Str, Route.Route -> Model.Model
 request_work = |model, work, route| {
-	waiting = { ..model, requested_work: Some(work), pending_route: Some(route), fetched_conllu: None, fetched_units: None, fetch_serial: model.fetch_serial + 1 }
+	waiting = { ..model, requested_work: Some(work), pending_route: Some(route), fetched_conllu: None, fetched_units: None, parse_job: NotParsing, fetch_serial: model.fetch_serial + 1 }
 	if !model.manifest_loaded {
 		# receive_manifest resumes this request once the library arrives.
 		waiting
@@ -488,30 +522,34 @@ request_work = |model, work, route| {
 	}
 }
 
-## Both files of the requested work have arrived: parse and open it.
+## Both files of the requested work have arrived: a worker parses them (see
+## receive_parsed).
 install : Model.Model -> Model.Model
 install = |model|
 	match (model.requested_work, model.fetched_conllu, model.fetched_units) {
 		(Some(id), Some(conllu), Some(units)) =>
 			match Model.entry_for(model, id) {
-				Some(entry) =>
-					match Corpus.parse_work(entry, conllu, units) {
-						Ok(parsed) => {
-							kept = { ..model, fetched_conllu: None, fetched_units: None, network_work: id, parsed_works: model.parsed_works.insert(id, { entry, passages: parsed.sentences }) }
-							fresh = Model.put_setting(kept, "save", "cached-corpus", JsonValue.object([("entry", Corpus.encode_work(entry)), ("raw", JsonValue.str(conllu)), ("units", JsonValue.str(units))]))
-							# A fresh download of the work already shown from the cache keeps the reader's place.
-							if model.corpus_ready and Model.active_id(model) == id {
-								last = parsed.sentences.len().max(1) - 1
-								return { ..fresh, active: Some(entry), passages: parsed.sentences, sentence_index: model.sentence_index.min(last) }
-							}
-							open_work(fresh, entry, parsed.sentences)
-						}
-						Err(problem) => { ..model, requested_work: None, fetched_conllu: None, fetched_units: None, pending_route: None, notice: "${entry.title} could not be parsed: ${problem}" }
-					}
+				Some(entry) => { ..model, fetched_conllu: None, fetched_units: None, parse_job: Parsing({ serial: model.fetch_serial, files: { entry, conllu, units }, cached: Bool.False }) }
 				None => model
 			}
 		_ => model
 	}
+
+## A downloaded work, parsed: kept for the session and in the cache, then opened.
+installed : Model.Model, Model.WorkFiles, List(Corpus.Passage) -> Model.Model
+installed = |model, files, passages| {
+	{ entry, conllu, units } = files
+	id = entry.id
+	kept = { ..model, network_work: id, parsed_works: model.parsed_works.insert(id, { entry, passages }) }
+	fresh = Model.put_setting(kept, "save", "cached-corpus", JsonValue.object([("entry", Corpus.encode_work(entry)), ("raw", JsonValue.str(conllu)), ("units", JsonValue.str(units))]))
+	# A fresh download of the work already shown from the cache keeps the reader's place.
+	if model.corpus_ready and Model.active_id(model) == id {
+		last = passages.len().max(1) - 1
+		{ ..fresh, active: Some(entry), passages, sentence_index: model.sentence_index.min(last) }
+	} else {
+		open_work(fresh, entry, passages)
+	}
+}
 
 ## Opens a parsed work at its first passage, then the route waiting for it, if
 ## any. Without one (warm_up) the page and its notice stay as they are.
@@ -597,6 +635,6 @@ field_str = |item, name| JsonValue.as_str(JsonValue.field(item, name)?)
 load_lemma_index : Model.Model -> Model.LemmaIndex
 load_lemma_index = |model|
 	match model.lemma_index {
-		IndexLoaded(_) => model.lemma_index
+		IndexLoaded(_) | IndexParsing(_) => model.lemma_index
 		_ => IndexLoading
 	}
