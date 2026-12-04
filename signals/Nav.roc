@@ -204,11 +204,16 @@ Nav := [].{
 	}
 
 	start_today : Model.Model, Today.Mode -> Model.Model
-	start_today = |model, mode| go_today({ ..model, today_mode: Some(mode), queue_mode: Bool.False, queue_done: Bool.False }, mode)
+	start_today = |model, mode|
+		# Before the history loads, the plan would be a new learner's.
+		if !model.progress_loaded model else go_today({ ..model, today_mode: Some(mode), queue_mode: Bool.False, queue_done: Bool.False }, mode)
 
 	## Today's session in one work (a work's Study button).
 	start_today_in : Model.Model, Str -> Model.Model
 	start_today_in = |model, work| {
+		if !model.progress_loaded {
+			return model
+		}
 		scoped = save_today_scope({ ..model, today_scope: Some(work), today_mode: Some(Everything), queue_mode: Bool.False, queue_done: Bool.False })
 		go_today(scoped, Everything)
 	}

@@ -180,11 +180,13 @@ today_panel = |session| {
 		[Engine.class("today-panel"), Html.aria_label("Today")],
 		[
 			LibraryView.today_head(session),
-			Engine.element("h1", [Engine.class("today-title")], [Engine.text_s(model.map(today_title))]),
+			Engine.element("h1", [Engine.class("today-title")], [Engine.text_s(model.map(|m| if m.progress_loaded today_title(m) else "Today"))]),
+			# Before the history loads, today's plan would be a new learner's.
 			Engine.switch(
-				model.map(|m| if today_parts(m).is_empty() "caught-up" else "waiting"),
-				["caught-up", "waiting"],
+				model.map(|m| if !m.progress_loaded "loading" else if today_parts(m).is_empty() "caught-up" else "waiting"),
+				["loading", "caught-up", "waiting"],
 				|state| match state {
+					"loading" => Html.p("Loading your progress…", "muted")
 					"caught-up" =>
 						Html.div_attrs(
 							[],
