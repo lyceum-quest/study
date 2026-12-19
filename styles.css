@@ -3143,6 +3143,18 @@ a.global-nav-button {
   font-style: italic;
 }
 
+.reader-speaker {
+  display: inline-block;
+  margin-right: 0.45em;
+  color: var(--teal-dark);
+  font-family: var(--body-font);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: 0.15em;
+}
+
 .reader-more {
   display: block;
   margin: 0.6em auto;

@@ -186,13 +186,15 @@ word = |row|
 		"span",
 		[Engine.class("reader-word")],
 		[
+			Engine.when(row.field(|w| w.speaker != ""), || Html.span_s(row.field(|w| w.speaker), [Engine.class("reader-speaker"), Engine.attr("lang", "en")]), || Engine.text("")),
 			Html.span_s(row.field(|w| w.greek), [Engine.class("reader-word-greek")]),
 			Engine.when(row.field(|w| w.gloss != None), || Html.span_s(row.field(|w| Model.with_default(w.gloss, "")), [Engine.class("reader-word-gloss"), Engine.attr("lang", "en")]), || Engine.text("")),
 			Engine.when(row.field(|w| w.morphology != None), || Html.span_s(row.field(|w| Model.with_default(w.morphology, "")), [Engine.class("reader-word-morph"), Engine.attr("lang", "en")]), || Engine.text("")),
 		],
 	)
 
-## A token of the plain Greek, its gloss shown on tap (`viewReaderToken`).
+## A token of the plain Greek, its gloss shown on tap (`viewReaderToken`), after
+## the name of the speaker who starts speaking at it in a dialogue.
 token : State(Row(Page.S, Reader.Sentence), Model.Model), RowRef(Row(Page.S, Reader.Sentence), Reader.Token) -> Elem(Row(Row(Page.S, Reader.Sentence), Reader.Token))
 token = |rows, row|
 	Engine.element(
@@ -200,6 +202,7 @@ token = |rows, row|
 		[Engine.attr("style", "display: contents")],
 		[
 			Engine.text_s(row.field(|t| if t.space " " else "")),
+			Engine.when(row.field(|t| t.speaker != ""), || Html.span_s(row.field(|t| t.speaker), [Engine.class("reader-speaker"), Engine.attr("lang", "en")]), || Engine.text("")),
 			Engine.element(
 				"button",
 				[

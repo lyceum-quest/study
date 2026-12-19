@@ -46,7 +46,8 @@ Corpus := [].{
 
 	## A CoNLL-U word row (`Conllu.CorpusToken`). `tid` is OGA's `t_N` token key
 	## (or ""), `head` the dependency head (0 for the root or `_`), and an
-	## underscore field is "".
+	## underscore field is "". `speaker` names who speaks its sentence in a
+	## dialogue (Archeion's `# speaker_name`, else `# speaker`), or is "".
 	Token : {
 		id : U64,
 		tid : Str,
@@ -58,6 +59,7 @@ Corpus := [].{
 		relation : Str,
 		gloss : Str,
 		space_after : Bool,
+		speaker : Str,
 	}
 
 	## A passage or OGA sentence (`Conllu.Sentence`). `id` is the citation (`1.2`),
@@ -453,7 +455,8 @@ finish_sentence = |metadata, all_rows, count| {
 	if rows.is_empty() {
 		return Ok(None)
 	}
-	tokens = tokens_from_rows(rows.drop_if(is_placeholder))?
+	speaker = first_metadata(metadata, ["speaker_name", "speaker"])
+	tokens = tokens_from_rows(rows.drop_if(is_placeholder))?.map(|token| { ..token, speaker })
 	placeholders = tokens_from_rows(rows.keep_if(is_placeholder))?
 	sentence_id = first_metadata(metadata, ["sent_id", "sentence_id"])
 	citation_id = first_metadata(metadata, ["citation", "cts_urn"])
@@ -533,6 +536,7 @@ token_from_row = |row, next| {
 				Err(_) => misc.get("gloss") ?? ""
 			},
 			space_after: misc.get("SpaceAfter") != Ok("No") and !next_is_punctuation,
+			speaker: "",
 		},
 	)
 }

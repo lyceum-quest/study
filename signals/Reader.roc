@@ -36,10 +36,12 @@ Reader := [].{
 	}
 
 	## A word of the interlinear with its following punctuation (`viewReaderWord`).
-	Word : { key : Str, greek : Str, gloss : [Some(Str), None], morphology : [Some(Str), None] }
+	## `speaker` names who starts speaking at this word in a dialogue, or is "".
+	Word : { key : Str, greek : Str, gloss : [Some(Str), None], morphology : [Some(Str), None], speaker : Str }
 
 	## A token of the plain Greek, tappable for its gloss (`viewReaderToken`).
-	Token : { key : Str, sentence : U64, id : U64, form : Str, space : Bool, open : Bool, gloss : Str }
+	## `speaker` names who starts speaking at this token in a dialogue, or is "".
+	Token : { key : Str, sentence : U64, id : U64, form : Str, space : Bool, open : Bool, gloss : Str, speaker : Str }
 
 	## Tapping a word shows its gloss (tapping it again hides it) and makes its passage current.
 	tap_token : Model.Model, U64, U64 -> Model.Model
@@ -185,6 +187,7 @@ words = |passage, layers|
 	Study.group_words(passage.tokens).map(
 		|(token, suffix)| {
 			key: token.id.to_str(),
+			speaker: turn(passage.tokens, token),
 			greek: "${token.form}${suffix}",
 			gloss: if layers.glosses Some(Corpus.display_gloss(token.gloss)) else None,
 			morphology: if layers.morphology Some(Morphology.abbreviation(token.upos, token.morphology.summary)) else None,
@@ -202,6 +205,7 @@ tokens = |model, sentence, passage|
 			space: position > 0 and !is_punctuation(token.form),
 			open: model.reader_gloss == Some((sentence, token.id)),
 			gloss: if token.gloss == "" "No gloss" else token.gloss.replace_each("-", " "),
+			speaker: turn(passage.tokens, token),
 		},
 	)
 
@@ -210,3 +214,14 @@ tokens = |model, sentence, passage|
 is_punctuation : Str -> Bool
 is_punctuation = |form|
 	form != "" and [".", ",", ";", ":", "!", "?", "\u(00B7)", "\u(0387)", "\u(037E)", ")", "]", "\u(00BB)", "\u(201D)", "\u(2019)", "\u(2014)", "\u(2013)"].fold(form, |rest, mark| rest.replace_each(mark, "")) == ""
+
+## The speaker who starts speaking at `token` in its passage: at the passage's
+## first token, or where the speaker changes; "" elsewhere and outside dialogues.
+turn : List(Corpus.Token), Corpus.Token -> Str
+turn = |all, token| {
+	before = all.take_first(all.find_first_index(|t| t.id == token.id) ?? 0).last()
+	match before {
+		Ok(previous) if previous.speaker == token.speaker => ""
+		_ => token.speaker
+	}
+}

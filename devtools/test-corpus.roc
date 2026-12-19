@@ -101,7 +101,7 @@ no_morphology : Corpus.Morphology
 no_morphology = { summary: "", case: "", number: "", gender: "" }
 
 token : U64, Str, Str, Str, Str -> Corpus.Token
-token = |id, tid, form, lemma, upos| { id, tid, form, lemma, upos, morphology: no_morphology, head: 0, relation: "", gloss: "", space_after: Bool.True }
+token = |id, tid, form, lemma, upos| { id, tid, form, lemma, upos, morphology: no_morphology, head: 0, relation: "", gloss: "", space_after: Bool.True, speaker: "" }
 
 en : Corpus.Token
 en = { ..token(1, "t_1", "Ἐν", "ἐν", "ADP"), head: 2, relation: "case", gloss: "in" }
